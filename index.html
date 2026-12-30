@@ -28,8 +28,8 @@
 
 <style>
   html { scroll-behavior: smooth; scroll-padding-top: 76px; }
-  #gameWrap:fullscreen { background: #0f172a; }
-  #gameWrap:fullscreen iframe { width: 100%; height: 100%; }
+  #embedWrap:fullscreen { background: #0f172a; }
+  #embedWrap:fullscreen iframe { width: 100%; height: 100%; }
   details summary::-webkit-details-marker { display: none; }
   details[open] .chev { transform: rotate(180deg); }
 
@@ -127,30 +127,52 @@
         <span class="text-sm font-semibold text-slate-700 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-accent"></span> Be Internet Awesome — Interland
         </span>
-        <div class="flex gap-2">
-          <button id="fullscreenBtn" class="inline-flex items-center gap-1.5 text-sm font-semibold bg-brand hover:bg-indigo-800 text-white px-3.5 py-2 rounded-lg transition-colors">
-            <i data-lucide="maximize" class="w-4 h-4"></i> Layar Penuh
+        <button id="embedToggle" class="text-xs font-semibold text-slate-500 hover:text-brand underline underline-offset-2">
+          Coba tampilkan di halaman ini
+        </button>
+      </div>
+
+      <!-- Panel peluncur game -->
+      <div id="launchPanel" class="relative flex flex-col items-center text-center px-5 py-10 sm:py-14 bg-slate-50">
+        <div class="w-16 h-16 rounded-2xl bg-brand flex items-center justify-center mb-4 bob">
+          <i data-lucide="gamepad-2" class="w-8 h-8 text-white"></i>
+        </div>
+        <h3 class="text-lg sm:text-xl font-bold text-slate-900">Siap bermain Interland?</h3>
+        <p class="text-sm text-slate-500 mt-1.5 max-w-md">
+          Game akan terbuka di jendela khusus yang hanya menampilkan Interland. Halaman ini tetap terbuka, jadi setelah selesai kamu bisa langsung mengisi refleksi.
+        </p>
+        <div class="flex flex-wrap justify-center gap-3 mt-6">
+          <button id="playBtn" class="inline-flex items-center gap-2 bg-brand hover:bg-indigo-800 text-white font-semibold px-6 py-3 rounded-xl transition-colors">
+            <i data-lucide="play" class="w-5 h-5"></i> Mainkan Sekarang
           </button>
           <a href="https://beinternetawesome.withgoogle.com/id_id/interland" target="_blank" rel="noopener"
-             class="inline-flex items-center gap-1.5 text-sm font-semibold border border-slate-300 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-lg transition-colors">
-            <i data-lucide="external-link" class="w-4 h-4"></i> Tab Baru
+             class="inline-flex items-center gap-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold px-5 py-3 rounded-xl transition-colors">
+            <i data-lucide="external-link" class="w-4 h-4"></i> Buka di Tab Baru
           </a>
         </div>
+        <p id="popupWarn" class="hidden mt-4 text-xs text-slate-600 bg-spark/15 border border-spark/40 rounded-lg px-3 py-2">
+          Jendela game tidak bisa terbuka. Izinkan pop-up untuk situs ini, atau pakai tombol "Buka di Tab Baru".
+        </p>
+        <p id="playingNote" class="hidden mt-4 text-sm font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">
+          Game sedang dimainkan di jendela lain. Tutup jendela itu jika sudah selesai.
+        </p>
       </div>
 
-      <div id="gameWrap" class="relative w-full bg-slate-900" style="aspect-ratio:16/9; min-height:320px;">
-        <iframe
-          src="https://beinternetawesome.withgoogle.com/id_id/interland"
-          title="Google Interland - Be Internet Awesome"
-          class="absolute inset-0 w-full h-full border-0"
-          allow="fullscreen"
+      <!-- Tampilan tersemat (opsional, bisa diblokir oleh Google) -->
+      <div id="embedWrap" class="hidden relative w-full bg-slate-900" style="aspect-ratio:16/9; min-height:320px;">
+        <iframe id="gameFrame" title="Google Interland - Be Internet Awesome"
+          class="absolute inset-0 w-full h-full border-0" allow="fullscreen"
           referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <button id="fullscreenBtn" class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 text-xs font-semibold bg-white/90 hover:bg-white text-slate-800 px-3 py-1.5 rounded-lg shadow">
+          <i data-lucide="maximize" class="w-3.5 h-3.5"></i> Layar Penuh
+        </button>
       </div>
+    </div>
 
-      <div class="px-4 py-3 bg-spark/10 border-t border-spark/30 text-sm text-slate-700 flex gap-2.5">
-        <i data-lucide="info" class="w-4 h-4 text-spark shrink-0 mt-0.5"></i>
-        <p>Jika game tidak muncul di kotak ini, klik <b>Tab Baru</b> untuk membukanya di jendela terpisah.</p>
-      </div>
+    <!-- Muncul setelah jendela game ditutup -->
+    <div id="doneBanner" class="hidden mt-4 flex items-center justify-between gap-3 bg-teal-50 border border-teal-200 rounded-2xl px-4 py-3">
+      <p class="text-sm font-medium text-teal-900">Sudah selesai bermain? Lanjutkan dengan mengisi refleksi.</p>
+      <a href="#refleksi" class="shrink-0 text-sm font-semibold text-white bg-accent hover:bg-teal-700 px-4 py-2 rounded-lg transition-colors">Isi Refleksi</a>
     </div>
 
     <!-- Petunjuk ringkas (bisa dibuka/tutup) -->
@@ -263,14 +285,50 @@
 <script>
   lucide.createIcons();
 
-  // Layar penuh untuk area game
-  const gameWrap = document.getElementById('gameWrap');
+  // ---- Peluncur game ----
+  const playBtn = document.getElementById('playBtn');
+  const popupWarn = document.getElementById('popupWarn');
+  const playingNote = document.getElementById('playingNote');
+  const doneBanner = document.getElementById('doneBanner');
+  const GAME_URL = 'https://beinternetawesome.withgoogle.com/id_id/interland';
+  let gameWin = null, pollId = null;
+
+  playBtn.addEventListener('click', () => {
+    popupWarn.classList.add('hidden');
+    const w = Math.min(1200, screen.availWidth - 40);
+    const h = Math.min(760, screen.availHeight - 60);
+    const left = Math.max(0, (screen.availWidth - w) / 2);
+    const top = Math.max(0, (screen.availHeight - h) / 2);
+    gameWin = window.open(GAME_URL, 'interlandGame',
+      `popup=yes,width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+    if (!gameWin) { popupWarn.classList.remove('hidden'); return; }
+    playingNote.classList.remove('hidden');
+    doneBanner.classList.add('hidden');
+    clearInterval(pollId);
+    pollId = setInterval(() => {
+      if (gameWin.closed) {
+        clearInterval(pollId);
+        playingNote.classList.add('hidden');
+        doneBanner.classList.remove('hidden');
+        doneBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 800);
+  });
+
+  // ---- Tampilan tersemat (opsional) ----
+  const embedToggle = document.getElementById('embedToggle');
+  const embedWrap = document.getElementById('embedWrap');
+  const gameFrame = document.getElementById('gameFrame');
+  embedToggle.addEventListener('click', () => {
+    const show = embedWrap.classList.contains('hidden');
+    embedWrap.classList.toggle('hidden', !show);
+    if (show && !gameFrame.src) gameFrame.src = GAME_URL;
+    embedToggle.textContent = show ? 'Sembunyikan tampilan di halaman ini' : 'Coba tampilkan di halaman ini';
+  });
   document.getElementById('fullscreenBtn').addEventListener('click', () => {
     if (!document.fullscreenElement) {
-      (gameWrap.requestFullscreen || gameWrap.webkitRequestFullscreen || function(){}).call(gameWrap);
-    } else {
-      document.exitFullscreen();
-    }
+      (embedWrap.requestFullscreen || embedWrap.webkitRequestFullscreen || function(){}).call(embedWrap);
+    } else { document.exitFullscreen(); }
   });
 
   // Form refleksi (disimpan lokal sebagai demo)
